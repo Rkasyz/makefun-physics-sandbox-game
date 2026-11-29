@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleforge — Build, Break, Launch</title>
+<style>
+  :root {
+    --panel: rgba(20, 28, 40, 0.88);
+    --panel-border: rgba(255, 255, 255, 0.16);
+    --text: #f2f5f9;
+    --muted: #b9c4d4;
+    --accent: #f7c948;
+    --accent-dark: #d9a400;
+    --good: #37c978;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101623; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .panel { position: absolute; color: var(--text); background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; backdrop-filter: blur(4px); }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 16px; white-space: nowrap; }
+  #topbar h1 { font-size: 19px; margin: 0; letter-spacing: 0.5px; }
+  #topbar h1 span { color: var(--accent); }
+  #score { font-size: 15px; font-weight: 700; color: var(--accent); }
+  #score small { color: var(--muted); font-weight: 400; }
+  .tbtn { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  .tbtn:hover { background: rgba(255,255,255,0.18); }
+  .tbtn.active { background: var(--accent); color: #222; border-color: var(--accent-dark); font-weight: 700; }
+  #challenges { top: 64px; left: 10px; padding: 10px 12px; width: 248px; }
+  #challenges h2 { font-size: 13px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .challenge { padding: 7px 8px; border-radius: 8px; margin-bottom: 6px; background: rgba(255,255,255,0.05); }
+  .challenge .cname { font-size: 14px; font-weight: 700; }
+  .challenge .cblurb { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .challenge .cbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); margin-top: 6px; overflow: hidden; }
+  .challenge .cbar i { display: block; height: 100%; background: var(--accent); width: 0%; }
+  .challenge.done { background: rgba(55, 201, 120, 0.22); }
+  .challenge.done .cname::after { content: " ✓ DONE"; color: var(--good); }
+  #toolbar { bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+  .tool { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 7px 6px 5px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; }
+  .tool:hover { background: rgba(255,255,255,0.1); }
+  .tool.active { background: var(--accent); color: #222; }
+  .tool .icon { font-size: 20px; line-height: 1; }
+  .tool .tlabel { font-size: 11px; font-weight: 700; margin-top: 3px; }
+  .tool .tkey { font-size: 10px; color: var(--muted); }
+  .tool.active .tkey { color: #444; }
+  .sep { width: 1px; align-self: stretch; background: var(--panel-border); margin: 0 4px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  #hint { bottom: 10px; right: 10px; padding: 8px 12px; font-size: 12px; color: var(--muted); max-width: 260px; text-align: right; }
+  #banner { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); padding: 10px 22px; font-size: 19px; font-weight: 800; color: #222; background: var(--accent); border-radius: 999px; display: none; box-shadow: 0 4px 18px rgba(0,0,0,0.35); white-space: nowrap; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) {
+    #challenges { display: none; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="Tumbleforge physics sandbox: build beams, balls, boxes and wheels, then break them"></canvas>
+  <div id="topbar" class="panel">
+    <h1>TUMBLE<span>FORGE</span></h1>
+    <div id="score">0 <small>pts</small></div>
+    <div id="parts">0 parts</div>
+    <button class="tbtn" id="btn-pause" title="Space">⏸ Pause</button>
+    <button class="tbtn" id="btn-undo" title="Z">↩ Undo</button>
+    <button class="tbtn" id="btn-clear" title="C">🗑 Clear</button>
+    <button class="tbtn" id="btn-gravity" title="G">🌍 Gravity: on</button>
+    <button class="tbtn" id="btn-wind" title="W">💨 Wind: off</button>
+    <button class="tbtn" id="btn-sound" title="M">🔊 Sound</button>
+  </div>
+  <div id="challenges" class="panel">
+    <h2>Build goals</h2>
+    <div id="challenge-list"></div>
+  </div>
+  <div id="toolbar" class="panel" role="toolbar" aria-label="Build tools"></div>
+  <div id="hint" class="panel">Drag to build · flick parts to throw them · beams snap when overloaded · press 1–0 to switch tools</div>
+  <div id="banner"></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
